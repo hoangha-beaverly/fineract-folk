@@ -18,15 +18,23 @@
  */
 package org.apache.fineract.portfolio.address.service;
 
-import org.apache.fineract.infrastructure.core.api.JsonCommand;
-import org.apache.fineract.infrastructure.core.data.CommandProcessingResult;
-import org.apache.fineract.portfolio.client.domain.Client;
+import java.util.List;
+import org.apache.fineract.portfolio.address.data.AddressData;
+import org.apache.fineract.portfolio.address.filter.ClientAddressSearchParam;
 
-public interface AddressWritePlatformService {
+public interface ClientAddressReadService {
 
-    CommandProcessingResult addClientAddress(Long clientId, Long addressTypeId, JsonCommand command);
+    List<AddressData> retrieveAddressFields(long clientid);
 
-    CommandProcessingResult addNewClientAddress(Client client, JsonCommand command);
+    List<AddressData> retrieveAllClientAddress(long clientid);
 
-    CommandProcessingResult updateClientAddress(Long clientId, JsonCommand command);
+    List<AddressData> retrieveAddressbyType(long clientid, long typeid);
+
+    List<AddressData> retrieveAddressbyTypeAndStatus(long clientid, long typeid, String status);
+
+    List<AddressData> retrieveAddressbyStatus(long clientid, String status);
+
+    List<AddressData> retrieveBySearchParam(ClientAddressSearchParam searchFilter);
+
+    AddressData retrieveTemplate();
 }

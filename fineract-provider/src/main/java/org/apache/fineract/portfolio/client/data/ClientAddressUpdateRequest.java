@@ -18,19 +18,26 @@
  */
 package org.apache.fineract.portfolio.client.data;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@Builder
 @NoArgsConstructor
-public class ClientAddressRequest implements Serializable {
+@AllArgsConstructor
+public class ClientAddressUpdateRequest implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
+    @Schema(hidden = true)
+    private Long clientId;
     private String city;
     private Long countryId;
     private Boolean isActive;
@@ -50,3 +57,4 @@ public class ClientAddressRequest implements Serializable {
     private String updatedOn;
     private Long addressId;
 }
+

@@ -16,25 +16,19 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-package org.apache.fineract.portfolio.address.service;
+package org.apache.fineract.portfolio.address.data;
 
-import java.util.List;
-import org.apache.fineract.portfolio.address.data.AddressData;
-import org.apache.fineract.portfolio.address.filter.ClientAddressSearchParam;
+import java.io.Serial;
+import java.io.Serializable;
+import lombok.Builder;
+import lombok.Data;
 
-public interface AddressReadPlatformService {
+@Data
+@Builder
+public class ClientAddressUpdateResponse implements Serializable {
 
-    List<AddressData> retrieveAddressFields(long clientid);
+    @Serial
+    private static final long serialVersionUID = 1L;
 
-    List<AddressData> retrieveAllClientAddress(long clientid);
-
-    List<AddressData> retrieveAddressbyType(long clientid, long typeid);
-
-    List<AddressData> retrieveAddressbyTypeAndStatus(long clientid, long typeid, String status);
-
-    List<AddressData> retrieveAddressbyStatus(long clientid, String status);
-
-    List<AddressData> retrieveBySearchParam(ClientAddressSearchParam searchFilter);
-
-    AddressData retrieveTemplate();
+    private Long resourceId;
 }
