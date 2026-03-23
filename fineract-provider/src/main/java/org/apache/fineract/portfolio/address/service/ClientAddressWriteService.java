@@ -16,33 +16,20 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-package org.apache.fineract.portfolio.client.api;
+package org.apache.fineract.portfolio.address.service;
 
-import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+import org.apache.fineract.portfolio.address.data.ClientAddressCreateResponse;
+import org.apache.fineract.portfolio.address.data.ClientAddressUpdateResponse;
+import org.apache.fineract.portfolio.client.data.ClientAddressCreateRequest;
+import org.apache.fineract.portfolio.client.data.ClientAddressUpdateRequest;
+import org.apache.fineract.portfolio.client.domain.Client;
 
-/**
- * Created by Chirag Gupta on 01/12/18.
- */
-@SuppressWarnings({ "MemberName" })
-final class ClientAddressApiResourcesSwagger {
+public interface ClientAddressWriteService {
 
-    private ClientAddressApiResourcesSwagger() {}
+    ClientAddressCreateResponse createClientAddress(ClientAddressCreateRequest request);
 
-    @Schema(description = "PostClientClientIdAddressesResponse")
-    public static final class PostClientClientIdAddressesResponse {
+    ClientAddressUpdateResponse updateClientAddress(ClientAddressUpdateRequest request);
 
-        private PostClientClientIdAddressesResponse() {}
-
-        @Schema(example = "15")
-        public Long resourceId;
-    }
-
-    @Schema(description = "PutClientClientIdAddressesResponse")
-    public static final class PutClientClientIdAddressesResponse {
-
-        private PutClientClientIdAddressesResponse() {}
-
-        @Schema(example = "67")
-        public Long resourceId;
-    }
+    void addNewClientAddress(Client client, List<ClientAddressCreateRequest> requests);
 }

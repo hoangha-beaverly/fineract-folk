@@ -61,8 +61,9 @@ import org.apache.fineract.organisation.office.domain.OfficeRepositoryWrapper;
 import org.apache.fineract.organisation.staff.domain.Staff;
 import org.apache.fineract.organisation.staff.domain.StaffRepositoryWrapper;
 import org.apache.fineract.portfolio.account.service.AccountNumberGenerator;
-import org.apache.fineract.portfolio.address.service.AddressWritePlatformService;
+import org.apache.fineract.portfolio.address.service.ClientAddressWriteService;
 import org.apache.fineract.portfolio.client.api.ClientApiConstants;
+import org.apache.fineract.portfolio.client.data.ClientAddressCreateRequest;
 import org.apache.fineract.portfolio.client.data.ClientDataValidator;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.client.domain.ClientEnumerations;
@@ -119,7 +120,7 @@ public class ClientWritePlatformServiceJpaRepositoryImpl implements ClientWriteP
     private final ConfigurationDomainService configurationDomainService;
     private final AccountNumberFormatRepositoryWrapper accountNumberFormatRepository;
     private final FromJsonHelper fromApiJsonHelper;
-    private final AddressWritePlatformService addressWritePlatformService;
+    private final ClientAddressWriteService clientAddressWriteService;
     private final ClientFamilyMembersWritePlatformService clientFamilyMembersWritePlatformService;
     private final BusinessEventNotifierService businessEventNotifierService;
     private final EntityDatatableChecksWritePlatformService entityDatatableChecksWritePlatformService;
@@ -317,7 +318,12 @@ public class ClientWritePlatformServiceJpaRepositoryImpl implements ClientWriteP
             }
 
             if (isAddressEnabled) {
-                this.addressWritePlatformService.addNewClientAddress(newClient, command);
+                final com.google.gson.JsonArray addressArray = command.arrayOfParameterNamed("address");
+                if (addressArray != null) {
+                    final List<ClientAddressCreateRequest> addressRequests = new com.google.gson.Gson().fromJson(addressArray,
+                            new com.google.gson.reflect.TypeToken<List<ClientAddressCreateRequest>>() {}.getType());
+                    this.clientAddressWriteService.addNewClientAddress(newClient, addressRequests);
+                }
             }
 
             if (command.arrayOfParameterNamed("familyMembers") != null) {
