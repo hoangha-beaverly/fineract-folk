@@ -269,10 +269,10 @@ public final class Utils {
     }
 
     @Deprecated(forRemoval = true)
-    public static String loginIntoServerAndGetBase64EncodedAuthenticationKey() {
-        return loginIntoServerAndGetBase64EncodedAuthenticationKey(ConfigProperties.Backend.USERNAME, ConfigProperties.Backend.PASSWORD);
-    }
-
+   public static String loginIntoServerAndGetBase64EncodedAuthenticationKey() {
+   
+    return loginIntoServerAndGetBase64EncodedAuthenticationKey(ConfigProperties.Backend.USERNAME, "Abc@19XyZ#47");
+}
     @Deprecated(forRemoval = true)
     public static String loginIntoServerAndGetBase64EncodedAuthenticationKey(String username, String password) {
         awaitSpringBootActuatorHealthyUp();
