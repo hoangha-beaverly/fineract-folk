@@ -45,6 +45,8 @@ import org.apache.fineract.organisation.monetary.domain.Money;
  * <li>{@link #generate} — create initial schedule (at loan creation)</li>
  * <li>{@link #regenerate} — recalculate with new amounts (at approval / disbursement)</li>
  * <li>{@link #applyPayment} — record payments by date; schedule rebuilds after each</li>
+ * <li>{@link #regenerateWithNewRate} — create a sub-model with a new period payment rate (mid-lifecycle rate change);
+ * returns a fresh model for the remaining term, does not carry over applied payments</li>
  * </ol>
  */
 @Getter
@@ -235,6 +237,75 @@ public final class ProjectedAmortizationScheduleModel {
                     current.actualAmortizationAmount(), current.incomeModification(), money(runningDeferredBalance)));
         }
         this.payments = List.copyOf(adjusted);
+    }
+
+    /**
+     * Creates a sub-model with a new period payment rate, effective from {@code rateChangeDate}. The sub-model covers
+     * the remaining loan term from the change date forward. Previously applied payments are NOT carried over — they
+     * belong to the original (frozen) model.
+     *
+     * <h4>Sub-model parameter formulas (from spreadsheet)</h4>
+     * <ul>
+     * <li>{@code newNetDisbursement = balanceAtSplitPoint} (NPV balance of remaining expected payments)</li>
+     * <li>{@code newDiscount = origDiscount + origNet - balanceAtSplitPoint - paymentsReceived}</li>
+     * <li>{@code newDailyPayment = ROUND(TPV × newRate / npvDayCount, 2)}</li>
+     * <li>{@code newTotalDays = ROUND((origNet + origDiscount - paymentsReceived) / newDailyPayment, 2)}</li>
+     * <li>{@code newEIR = RATE(floor(newTotalDays), -newDailyPayment, newNetDisbursement)}</li>
+     * </ul>
+     *
+     * @param newPeriodPaymentRate
+     *            the new period payment rate
+     * @param rateChangeDate
+     *            the business date of the rate change (becomes the sub-model's disbursement date)
+     * @return a fresh sub-model covering the remaining term with the new rate
+     */
+    public ProjectedAmortizationScheduleModel regenerateWithNewRate(final BigDecimal newPeriodPaymentRate, final LocalDate rateChangeDate) {
+        Objects.requireNonNull(newPeriodPaymentRate, "newPeriodPaymentRate");
+        Objects.requireNonNull(rateChangeDate, "rateChangeDate");
+
+        final int splitDayIndex = (int) ChronoUnit.DAYS.between(expectedDisbursementDate, rateChangeDate);
+        if (splitDayIndex < 0) {
+            throw new IllegalArgumentException("rateChangeDate must not be before expectedDisbursementDate");
+        }
+
+        BigDecimal paymentsReceived = BigDecimal.ZERO;
+        BigDecimal balanceAtSplit = netDisbursementAmount.getAmount();
+        for (final ProjectedPayment p : payments) {
+            if (p.paymentNo() <= 0 || p.paymentNo() > splitDayIndex) {
+                continue;
+            }
+            if (p.actualPaymentAmount() != null) {
+                paymentsReceived = paymentsReceived.add(p.actualPaymentAmount().getAmount(), mc);
+            }
+            if (p.balance() != null) {
+                balanceAtSplit = p.balance().getAmount();
+            }
+        }
+
+        final BigDecimal origNet = netDisbursementAmount.getAmount();
+        final BigDecimal origDiscount = originationFeeAmount.getAmount();
+        final BigDecimal tpv = totalPaymentValue.getAmount();
+
+        final BigDecimal newNetDisb = balanceAtSplit;
+        final BigDecimal newDiscount = origDiscount.add(origNet, mc).subtract(balanceAtSplit, mc).subtract(paymentsReceived, mc);
+        final BigDecimal newDailyPayment = tpv.multiply(newPeriodPaymentRate, mc).divide(BigDecimal.valueOf(npvDayCount), mc).setScale(2,
+                RoundingMode.HALF_UP);
+        final BigDecimal fractionalTotalDays = origNet.add(origDiscount, mc).subtract(paymentsReceived, mc).divide(newDailyPayment, mc)
+                .setScale(2, RoundingMode.HALF_UP);
+        final int newTerm = fractionalTotalDays.intValue();
+
+        if (newTerm <= 0) {
+            throw new IllegalArgumentException("computed sub-model term must be positive, got: " + newTerm);
+        }
+        if (newNetDisb.signum() <= 0) {
+            throw new IllegalArgumentException("newNetDisbursement must be positive for sub-model");
+        }
+
+        final BigDecimal newEir = TvmFunctions.rate(newTerm, newDailyPayment.negate(), newNetDisb, mc);
+
+        return new ProjectedAmortizationScheduleModel(Money.of(currency, newDiscount, mc), Money.of(currency, newNetDisb, mc),
+                totalPaymentValue, newPeriodPaymentRate, npvDayCount, rateChangeDate, Money.of(currency, newDailyPayment, mc), newTerm,
+                newEir, mc, currency);
     }
 
     private void rebuildPayments() {

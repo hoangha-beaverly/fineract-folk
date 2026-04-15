@@ -31,4 +31,9 @@ public interface ProjectedAmortizationScheduleRepositoryWrapper {
 
     void writeModel(@NonNull WorkingCapitalLoan loan, @NonNull ProjectedAmortizationScheduleModel model);
 
+    void writeModelWithPrevious(@NonNull WorkingCapitalLoan loan, @NonNull ProjectedAmortizationScheduleModel model,
+            String previousModelJson);
+
+    void restorePreviousModel(@NonNull WorkingCapitalLoan loan);
+
 }

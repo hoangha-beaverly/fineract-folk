@@ -51,16 +51,52 @@ public class ProjectedAmortizationScheduleRepositoryWrapperImpl implements Proje
     @Transactional
     public void writeModel(@NonNull final WorkingCapitalLoan loan, @NonNull final ProjectedAmortizationScheduleModel model) {
         final String jsonModel = parserService.toJson(model);
-        final ProjectedAmortizationLoanModel entity = repository.findByLoanId(loan.getId()).orElseGet(() -> {
-            final ProjectedAmortizationLoanModel newEntity = new ProjectedAmortizationLoanModel();
-            newEntity.setLoan(loan);
-            return newEntity;
-        });
+        final ProjectedAmortizationLoanModel entity = findOrCreateEntity(loan);
         entity.setBusinessDate(ThreadLocalContextUtil.getBusinessDate());
         entity.setLastModifiedDate(DateUtils.getAuditOffsetDateTime());
         entity.setJsonModel(jsonModel);
         entity.setJsonModelVersion(ProjectedAmortizationScheduleModel.getModelVersion());
         repository.save(entity);
+    }
+
+    @Override
+    @Transactional
+    public void writeModelWithPrevious(@NonNull final WorkingCapitalLoan loan, @NonNull final ProjectedAmortizationScheduleModel model,
+            final String previousModelJson) {
+        final String jsonModel = parserService.toJson(model);
+        final ProjectedAmortizationLoanModel entity = findOrCreateEntity(loan);
+        entity.setBusinessDate(ThreadLocalContextUtil.getBusinessDate());
+        entity.setLastModifiedDate(DateUtils.getAuditOffsetDateTime());
+        entity.setJsonModel(jsonModel);
+        entity.setJsonModelVersion(ProjectedAmortizationScheduleModel.getModelVersion());
+        if (entity.getPreviousJsonModel() == null || entity.getPreviousJsonModel().isBlank()) {
+            entity.setPreviousJsonModel(previousModelJson);
+        }
+        repository.save(entity);
+    }
+
+    @Override
+    @Transactional
+    public void restorePreviousModel(@NonNull final WorkingCapitalLoan loan) {
+        final ProjectedAmortizationLoanModel entity = repository.findByLoanId(loan.getId())
+                .orElseThrow(() -> new IllegalStateException("Projected amortization schedule is not found for loan " + loan.getId()));
+        final String previousJson = entity.getPreviousJsonModel();
+        if (previousJson == null || previousJson.isBlank()) {
+            throw new IllegalStateException("No previous amortization model found to restore for loan " + loan.getId());
+        }
+        entity.setJsonModel(previousJson);
+        entity.setPreviousJsonModel(null);
+        entity.setBusinessDate(ThreadLocalContextUtil.getBusinessDate());
+        entity.setLastModifiedDate(DateUtils.getAuditOffsetDateTime());
+        repository.save(entity);
+    }
+
+    private ProjectedAmortizationLoanModel findOrCreateEntity(final WorkingCapitalLoan loan) {
+        return repository.findByLoanId(loan.getId()).orElseGet(() -> {
+            final ProjectedAmortizationLoanModel newEntity = new ProjectedAmortizationLoanModel();
+            newEntity.setLoan(loan);
+            return newEntity;
+        });
     }
 
 }

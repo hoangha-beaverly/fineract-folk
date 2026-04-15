@@ -54,4 +54,7 @@ public class ProjectedAmortizationLoanModel extends AbstractPersistableCustom<Lo
 
     @Column(name = "json_model_version", nullable = false)
     private String jsonModelVersion;
+
+    @Column(name = "previous_json_model", columnDefinition = "text")
+    private String previousJsonModel;
 }

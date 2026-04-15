@@ -57,11 +57,13 @@ import org.apache.fineract.portfolio.workingcapitalloan.domain.WorkingCapitalLoa
 import org.apache.fineract.portfolio.workingcapitalloan.domain.WorkingCapitalLoanEvent;
 import org.apache.fineract.portfolio.workingcapitalloan.domain.WorkingCapitalLoanLifecycleStateMachine;
 import org.apache.fineract.portfolio.workingcapitalloan.domain.WorkingCapitalLoanNote;
+import org.apache.fineract.portfolio.workingcapitalloan.domain.WorkingCapitalLoanPeriodPaymentRateChange;
 import org.apache.fineract.portfolio.workingcapitalloan.domain.WorkingCapitalLoanTransaction;
 import org.apache.fineract.portfolio.workingcapitalloan.domain.WorkingCapitalLoanTransactionAllocation;
 import org.apache.fineract.portfolio.workingcapitalloan.exception.WorkingCapitalLoanNotFoundException;
 import org.apache.fineract.portfolio.workingcapitalloan.repository.WorkingCapitalLoanBalanceRepository;
 import org.apache.fineract.portfolio.workingcapitalloan.repository.WorkingCapitalLoanNoteRepository;
+import org.apache.fineract.portfolio.workingcapitalloan.repository.WorkingCapitalLoanPeriodPaymentRateChangeRepository;
 import org.apache.fineract.portfolio.workingcapitalloan.repository.WorkingCapitalLoanRepository;
 import org.apache.fineract.portfolio.workingcapitalloan.repository.WorkingCapitalLoanTransactionAllocationRepository;
 import org.apache.fineract.portfolio.workingcapitalloan.repository.WorkingCapitalLoanTransactionRepository;
@@ -92,6 +94,7 @@ public class WorkingCapitalLoanWritePlatformServiceImpl implements WorkingCapita
     private final InternalWorkingCapitalLoanPaymentService internalWorkingCapitalLoanPaymentService;
     private final CodeValueRepository codeValueRepository;
     private final BusinessEventNotifierService businessEventNotifierService;
+    private final WorkingCapitalLoanPeriodPaymentRateChangeRepository rateChangeRepository;
 
     @Override
     public CommandProcessingResult approveApplication(final Long loanId, final JsonCommand command) {
@@ -484,6 +487,100 @@ public class WorkingCapitalLoanWritePlatformServiceImpl implements WorkingCapita
                 .withEntityExternalId(loan.getExternalId()).withSubEntityId(repaymentTransaction.getId())
                 .withSubEntityExternalId(repaymentTransaction.getExternalId()).withOfficeId(loan.getOfficeId())
                 .withClientId(loan.getClientId()).withLoanId(loanId).with(changes).build();
+    }
+
+    @Override
+    @Transactional
+    public CommandProcessingResult updateRate(final Long loanId, final JsonCommand command) {
+        final WorkingCapitalLoan loan = this.loanRepository.findById(loanId)
+                .orElseThrow(() -> new WorkingCapitalLoanNotFoundException(loanId));
+        this.validator.validateUpdateRate(command.json(), loan);
+
+        if (loan.getLoanStatus() != LoanStatus.ACTIVE) {
+            throw new PlatformApiDataValidationException("validation.msg.wc.loan.rate.change.not.allowed",
+                    "Period payment rate change is allowed only for active loans", "loanStatus");
+        }
+
+        final BigDecimal newRate = this.fromApiJsonHelper.extractBigDecimalNamed(WorkingCapitalLoanConstants.periodPaymentRateParamName,
+                command.parsedJson(), new HashSet<>());
+        final BigDecimal previousRate = loan.getLoanProductRelatedDetails().getPeriodPaymentRate();
+
+        if (previousRate != null && previousRate.compareTo(newRate) == 0) {
+            throw new PlatformApiDataValidationException("validation.msg.wc.loan.rate.change.same.rate",
+                    "New period payment rate is the same as the current rate", WorkingCapitalLoanConstants.periodPaymentRateParamName);
+        }
+
+        loan.getLoanProductRelatedDetails().setPeriodPaymentRate(newRate);
+
+        final LocalDate businessDate = DateUtils.getBusinessLocalDate();
+        final WorkingCapitalLoanPeriodPaymentRateChange rateChange = WorkingCapitalLoanPeriodPaymentRateChange.create(loan, businessDate,
+                previousRate, newRate);
+        this.rateChangeRepository.save(rateChange);
+
+        this.amortizationScheduleWriteService.regenerateAmortizationScheduleOnRateChange(loan, newRate);
+
+        final String noteText = command.stringValueOfParameterNamed(WorkingCapitalLoanConstants.noteParamName);
+        createNote(noteText, loan);
+        this.loanRepository.saveAndFlush(loan);
+
+        final Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put(WorkingCapitalLoanConstants.periodPaymentRateParamName, newRate);
+        changes.put("previousRate", previousRate);
+        if (StringUtils.isNotBlank(noteText)) {
+            changes.put(WorkingCapitalLoanConstants.noteParamName, noteText);
+        }
+
+        return new CommandProcessingResultBuilder().withCommandId(command.commandId()).withEntityId(loanId)
+                .withEntityExternalId(loan.getExternalId()).withOfficeId(loan.getOfficeId()).withClientId(loan.getClientId())
+                .withLoanId(loanId).with(changes).build();
+    }
+
+    @Override
+    @Transactional
+    public CommandProcessingResult undoRateChange(final Long loanId, final JsonCommand command) {
+        final WorkingCapitalLoan loan = this.loanRepository.findById(loanId)
+                .orElseThrow(() -> new WorkingCapitalLoanNotFoundException(loanId));
+
+        if (loan.getLoanStatus() != LoanStatus.ACTIVE) {
+            throw new PlatformApiDataValidationException("validation.msg.wc.loan.undo.rate.change.not.allowed",
+                    "Undo rate change is allowed only for active loans", "loanStatus");
+        }
+
+        final long activeChangeCount = this.rateChangeRepository.countByWorkingCapitalLoanIdAndReversedFalse(loanId);
+        if (activeChangeCount == 0) {
+            throw new PlatformApiDataValidationException("validation.msg.wc.loan.undo.rate.change.no.active.change.found",
+                    "No active rate change found to undo for loan " + loanId, "loanId");
+        }
+        if (activeChangeCount > 1) {
+            throw new PlatformApiDataValidationException("validation.msg.wc.loan.undo.rate.change.multiple.active.changes",
+                    "Cannot undo rate change when multiple active rate changes exist. Undo the most recent changes first until only one remains.",
+                    "loanId");
+        }
+
+        final WorkingCapitalLoanPeriodPaymentRateChange latestChange = this.rateChangeRepository
+                .findFirstByWorkingCapitalLoanIdAndReversedFalseOrderByIdDesc(loanId)
+                .orElseThrow(() -> new IllegalStateException("Expected exactly one active rate change but found none"));
+
+        this.validator.validateUndoRateChange(command.json());
+
+        latestChange.reverse(DateUtils.getBusinessLocalDate());
+        this.rateChangeRepository.save(latestChange);
+
+        loan.getLoanProductRelatedDetails().setPeriodPaymentRate(latestChange.getPreviousRate());
+
+        this.amortizationScheduleWriteService.restoreAmortizationScheduleOnUndoRateChange(loan);
+
+        final String noteText = command.stringValueOfParameterNamed(WorkingCapitalLoanConstants.noteParamName);
+        createNote(noteText, loan);
+        this.loanRepository.saveAndFlush(loan);
+
+        final Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put(WorkingCapitalLoanConstants.periodPaymentRateParamName, latestChange.getPreviousRate());
+        changes.put("reversedRateChangeId", latestChange.getId());
+
+        return new CommandProcessingResultBuilder().withCommandId(command.commandId()).withEntityId(loanId)
+                .withEntityExternalId(loan.getExternalId()).withOfficeId(loan.getOfficeId()).withClientId(loan.getClientId())
+                .withLoanId(loanId).with(changes).build();
     }
 
     private PaymentDetail createAndPersistPaymentDetailFromCommand(final JsonCommand command, final Map<String, Object> changes) {
