@@ -63,10 +63,11 @@ public final class SavingsHelper {
         LocalDate periodStartDate = startInterestCalculationLocalDate;
         LocalDate periodEndDate = periodStartDate;
         LocalDate actualPeriodStartDate = periodStartDate;
+        final int anniversaryDayOfMonth = startInterestCalculationLocalDate.getDayOfMonth();
 
         while (!DateUtils.isAfter(periodStartDate, interestPostingUpToDate) && !DateUtils.isAfter(periodEndDate, interestPostingUpToDate)) {
             final LocalDate interestPostingLocalDate = determineInterestPostingPeriodEndDateFrom(periodStartDate, postingPeriodType,
-                    interestPostingUpToDate, financialYearBeginningMonth);
+                    interestPostingUpToDate, financialYearBeginningMonth, anniversaryDayOfMonth);
 
             periodEndDate = interestPostingLocalDate.minusDays(1);
 
@@ -96,7 +97,7 @@ public final class SavingsHelper {
 
     private LocalDate determineInterestPostingPeriodEndDateFrom(final LocalDate periodStartDate,
             final SavingsPostingInterestPeriodType interestPostingPeriodType, final LocalDate interestPostingUpToDate,
-            Integer financialYearBeginningMonth) {
+            Integer financialYearBeginningMonth, final int anniversaryDayOfMonth) {
 
         LocalDate periodEndDate = interestPostingUpToDate;
         final Integer monthOfYear = periodStartDate.getMonthValue();
@@ -168,10 +169,26 @@ public final class SavingsHelper {
                 }
                 periodEndDate = periodEndDate.with(TemporalAdjusters.lastDayOfMonth());
             break;
+            case ANNIVERSARY_MONTHLY:
+                periodEndDate = adjustToAnniversaryDay(periodStartDate.plusMonths(1), anniversaryDayOfMonth).minusDays(1);
+            break;
+            case ANNIVERSARY_QUARTERLY:
+                periodEndDate = adjustToAnniversaryDay(periodStartDate.plusMonths(3), anniversaryDayOfMonth).minusDays(1);
+            break;
+            case ANNIVERSARY_BIANNUAL:
+                periodEndDate = adjustToAnniversaryDay(periodStartDate.plusMonths(6), anniversaryDayOfMonth).minusDays(1);
+            break;
+            case ANNIVERSARY_ANNUAL:
+                periodEndDate = adjustToAnniversaryDay(periodStartDate.plusMonths(12), anniversaryDayOfMonth).minusDays(1);
+            break;
         }
         // interest posting always occurs on next day after the period end date.
         periodEndDate = periodEndDate.plusDays(1);
         return periodEndDate;
+    }
+
+    private LocalDate adjustToAnniversaryDay(final LocalDate date, final int anniversaryDay) {
+        return date.withDayOfMonth(Math.min(anniversaryDay, date.lengthOfMonth()));
     }
 
     public Money calculateInterestForAllPostingPeriods(final MonetaryCurrency currency, final List<PostingPeriod> allPeriods,
