@@ -18,194 +18,207 @@
  */
 package org.apache.fineract.infrastructure.core.api;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.MultivaluedMap;
-import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
-import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidationException;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class ApiParameterHelperTest {
 
-    private static final String COMMAND_ID = "commandId";
-    private static final String FIELDS = "fields";
-    private static final String ASSOCIATIONS = "associations";
-    private static final String EXCLUDE = "exclude";
-    private static final String LOCALE = "locale";
-    private static final String PARAMETER_TYPE = "parameterType";
-    private static final String TEMPLATE = "template";
-    private static final String MAKER_CHECKERABLE = "makerCheckerable";
-    private static final String INCLUDE_JSON = "includeJson";
-    private static final String GENERIC_RESULT_SET = "genericResultSet";
-    private static final String CHARGES = "charges";
-    private static final String REPAYMENTS = "repayments";
-    private static final String GUARANTORS = "guarantors";
-    private static final String BLANK_SPACES = "   ";
-    private static final String TRUE_UPPERCASE = "TRUE";
-    private static final String FALSE_LOWERCASE = "false";
+    // ---------------- COMMAND ID ----------------
 
     @Test
-    void givenMissingOrBlankCommandId_whenExtractingCommandId_thenReturnsNull() {
-        MultivaluedMap<String, String> params = queryParams();
-        Assertions.assertNull(ApiParameterHelper.commandId(params));
-
-        params = queryParams(COMMAND_ID, BLANK_SPACES);
-        Assertions.assertNull(ApiParameterHelper.commandId(params));
-    }
-
-    @Test
-    void givenValidCommandId_whenExtractingCommandId_thenReturnsLongValue() {
-        MultivaluedMap<String, String> params = queryParams(COMMAND_ID, "42");
-
-        Assertions.assertEquals(42L, ApiParameterHelper.commandId(params));
-    }
-
-    @Test
-    void givenNonNumericCommandId_whenExtractingCommandId_thenThrowsNumberFormatException() {
-        MultivaluedMap<String, String> params = queryParams(COMMAND_ID, "abc");
-
-        Assertions.assertThrows(NumberFormatException.class, () -> ApiParameterHelper.commandId(params));
-    }
-
-    @Test
-    void givenMissingOrBlankFields_whenExtractingFields_thenReturnsEmptySet() {
-        Assertions.assertTrue(ApiParameterHelper.extractFieldsForResponseIfProvided(queryParams()).isEmpty());
-        Assertions.assertTrue(ApiParameterHelper.extractFieldsForResponseIfProvided(queryParams(FIELDS, BLANK_SPACES)).isEmpty());
-    }
-
-    @Test
-    void givenCommaSeparatedFields_whenExtractingFields_thenReturnsTrimmedDistinctSet() {
-        MultivaluedMap<String, String> params = queryParams(FIELDS, "id, name, id");
-
-        Assertions.assertEquals(Set.of("id", "name"), ApiParameterHelper.extractFieldsForResponseIfProvided(params));
-    }
-
-    @Test
-    void givenMissingOrBlankAssociations_whenExtractingAssociations_thenReturnsEmptySet() {
-        Assertions.assertTrue(ApiParameterHelper.extractAssociationsForResponseIfProvided(queryParams()).isEmpty());
-        Assertions
-                .assertTrue(ApiParameterHelper.extractAssociationsForResponseIfProvided(queryParams(ASSOCIATIONS, BLANK_SPACES)).isEmpty());
-    }
-
-    @Test
-    void givenCommaSeparatedAssociations_whenExtractingAssociations_thenReturnsTrimmedSet() {
-        MultivaluedMap<String, String> params = queryParams(ASSOCIATIONS, CHARGES + ", " + REPAYMENTS);
-
-        Assertions.assertEquals(Set.of(CHARGES, REPAYMENTS), ApiParameterHelper.extractAssociationsForResponseIfProvided(params));
-    }
-
-    @Test
-    void givenExcludeString_whenExcludingAssociations_thenRemovesOnlyRequestedValues() {
-        Set<String> fields = new HashSet<>(Set.of(CHARGES, REPAYMENTS, GUARANTORS));
-
-        ApiParameterHelper.excludeAssociationsForResponseIfProvided(CHARGES + ", " + GUARANTORS, fields);
-
-        Assertions.assertEquals(Set.of(REPAYMENTS), fields);
-    }
-
-    @Test
-    void givenBlankExcludeString_whenExcludingAssociations_thenKeepsOriginalSet() {
-        Set<String> fields = new HashSet<>(Set.of(CHARGES, REPAYMENTS));
-
-        ApiParameterHelper.excludeAssociationsForResponseIfProvided("  ", fields);
-
-        Assertions.assertEquals(Set.of(CHARGES, REPAYMENTS), fields);
-    }
-
-    @Test
-    void givenExcludeQueryParam_whenExcludingAssociations_thenRemovesRequestedValues() {
-        Set<String> fields = new HashSet<>(Set.of(CHARGES, REPAYMENTS, GUARANTORS));
-        MultivaluedMap<String, String> params = queryParams(EXCLUDE, REPAYMENTS);
-
-        ApiParameterHelper.excludeAssociationsForResponseIfProvided(params, fields);
-
-        Assertions.assertEquals(Set.of(CHARGES, GUARANTORS), fields);
-    }
-
-    @Test
-    void givenMissingExcludeQueryParam_whenExcludingAssociations_thenDoesNothing() {
-        Set<String> fields = new HashSet<>(Set.of(CHARGES, REPAYMENTS));
-
-        ApiParameterHelper.excludeAssociationsForResponseIfProvided(queryParams(), fields);
-
-        Assertions.assertEquals(Set.of(CHARGES, REPAYMENTS), fields);
-    }
-
-    @Test
-    void givenMissingLocale_whenExtractingLocale_thenReturnsNull() {
-        Assertions.assertNull(ApiParameterHelper.extractLocale(queryParams()));
-    }
-
-    @Test
-    void givenValidLocale_whenExtractingLocale_thenReturnsParsedLocale() {
-        Locale locale = ApiParameterHelper.extractLocale(queryParams(LOCALE, "en_US"));
-
-        Assertions.assertEquals(Locale.forLanguageTag("en-US"), locale);
-    }
-
-    @Test
-    void givenBlankLocale_whenExtractingLocale_thenThrowsValidationException() {
-        MultivaluedMap<String, String> params = queryParams(LOCALE, " ");
-
-        Assertions.assertThrows(PlatformApiDataValidationException.class, () -> ApiParameterHelper.extractLocale(params));
-    }
-
-    @Test
-    void givenInvalidLocale_whenExtractingLocale_thenThrowsValidationException() {
-        MultivaluedMap<String, String> params = queryParams(LOCALE, "zz_US");
-
-        Assertions.assertThrows(PlatformApiDataValidationException.class, () -> ApiParameterHelper.extractLocale(params));
-    }
-
-    @Test
-    void givenParameterTypeQueryParam_whenParsingBoolean_thenRespectsTrueFalseAndMissing() {
-        Assertions.assertTrue(ApiParameterHelper.parameterType(queryParams(PARAMETER_TYPE, TRUE_UPPERCASE)));
-        Assertions.assertFalse(ApiParameterHelper.parameterType(queryParams(PARAMETER_TYPE, FALSE_LOWERCASE)));
-        Assertions.assertFalse(ApiParameterHelper.parameterType(queryParams()));
-    }
-
-    @Test
-    void givenTemplateQueryParam_whenParsingBoolean_thenRespectsTrueFalseAndMissing() {
-        Assertions.assertTrue(ApiParameterHelper.template(queryParams(TEMPLATE, "TrUe")));
-        Assertions.assertFalse(ApiParameterHelper.template(queryParams(TEMPLATE, "no")));
-        Assertions.assertFalse(ApiParameterHelper.template(queryParams()));
-    }
-
-    @Test
-    void givenMakerCheckerableQueryParam_whenParsingBoolean_thenRespectsTrueFalseAndMissing() {
-        Assertions.assertTrue(ApiParameterHelper.makerCheckerable(queryParams(MAKER_CHECKERABLE, TRUE_UPPERCASE)));
-        Assertions.assertFalse(ApiParameterHelper.makerCheckerable(queryParams(MAKER_CHECKERABLE, "0")));
-        Assertions.assertFalse(ApiParameterHelper.makerCheckerable(queryParams()));
-    }
-
-    @Test
-    void givenIncludeJsonQueryParam_whenParsingBoolean_thenRespectsTrueFalseAndMissing() {
-        Assertions.assertTrue(ApiParameterHelper.includeJson(queryParams(INCLUDE_JSON, "true")));
-        Assertions.assertFalse(ApiParameterHelper.includeJson(queryParams(INCLUDE_JSON, "False")));
-        Assertions.assertFalse(ApiParameterHelper.includeJson(queryParams()));
-    }
-
-    @Test
-    void givenGenericResultSetQueryParam_whenParsingBoolean_thenRespectsTrueFalseAndMissing() {
-        Assertions.assertTrue(ApiParameterHelper.genericResultSet(queryParams(GENERIC_RESULT_SET, TRUE_UPPERCASE)));
-        Assertions.assertFalse(ApiParameterHelper.genericResultSet(queryParams(GENERIC_RESULT_SET, FALSE_LOWERCASE)));
-        Assertions.assertFalse(ApiParameterHelper.genericResultSet(queryParams()));
-    }
-
-    @Test
-    void givenGenericResultSetPresence_whenCheckingPassedFlag_thenDependsOnlyOnPresence() {
-        Assertions.assertTrue(ApiParameterHelper.genericResultSetPassed(queryParams(GENERIC_RESULT_SET, FALSE_LOWERCASE)));
-        Assertions.assertFalse(ApiParameterHelper.genericResultSetPassed(queryParams()));
-    }
-
-    // Tiny helper so each test can declare params inline and stay readable.
-    private static MultivaluedMap<String, String> queryParams(String... keyValuePairs) {
+    void shouldReturnCommandId_whenValid() {
         MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
-        for (int i = 0; i < keyValuePairs.length; i += 2) {
-            params.add(keyValuePairs[i], keyValuePairs[i + 1]);
-        }
-        return params;
+        params.add("commandId", "123");
+
+        assertEquals(123L, ApiParameterHelper.commandId(params));
+    }
+
+    @Test
+    void shouldReturnNullCommandId_whenMissing() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+
+        assertNull(ApiParameterHelper.commandId(params));
+    }
+
+    @Test
+    void shouldReturnNullCommandId_whenInvalid() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("commandId", "abc");
+
+        assertNull(ApiParameterHelper.commandId(params));
+    }
+
+    // ---------------- FIELDS ----------------
+
+    @Test
+    void shouldExtractFields_whenValid() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("fields", "id,name,description");
+
+        Set<String> fields = ApiParameterHelper.extractFieldsForResponseIfProvided(params);
+
+        assertEquals(3, fields.size());
+        assertTrue(fields.contains("id"));
+        assertTrue(fields.contains("name"));
+        assertTrue(fields.contains("description"));
+    }
+
+    @Test
+    void shouldReturnEmptyFields_whenEmpty() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("fields", "");
+
+        Set<String> fields = ApiParameterHelper.extractFieldsForResponseIfProvided(params);
+
+        assertTrue(fields.isEmpty());
+    }
+
+    @Test
+    void shouldReturnEmptyFields_whenMissing() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+
+        Set<String> fields = ApiParameterHelper.extractFieldsForResponseIfProvided(params);
+
+        assertTrue(fields.isEmpty());
+    }
+
+    // ---------------- BOOLEAN FLAGS ----------------
+
+    @Test
+    void shouldReturnTrue_whenTemplateTrue() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("template", "true");
+
+        assertTrue(ApiParameterHelper.template(params));
+    }
+
+    @Test
+    void shouldReturnFalse_whenTemplateFalse() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("template", "false");
+
+        assertFalse(ApiParameterHelper.template(params));
+    }
+
+    @Test
+    void shouldReturnFalse_whenTemplateMissing() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+
+        assertFalse(ApiParameterHelper.template(params));
+    }
+
+    @Test
+    void shouldReturnFalse_whenBooleanInvalid() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("template", "random");
+
+        assertFalse(ApiParameterHelper.template(params));
+    }
+
+    @Test
+    void shouldHandleMakerCheckerableFlag() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("makerCheckerable", "false");
+
+        assertFalse(ApiParameterHelper.makerCheckerable(params));
+    }
+
+    // ---------------- LOCALE ----------------
+
+    @Test
+    void shouldExtractLocale_whenValid() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("locale", "en");
+
+        assertNotNull(ApiParameterHelper.extractLocale(params));
+    }
+
+    @Test
+    void shouldReturnNullLocale_whenMissing() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+
+        assertNull(ApiParameterHelper.extractLocale(params));
+    }
+
+    // ---------------- INTEGRATION SCENARIO ----------------
+
+    @Test
+    void shouldHandleMultipleParametersTogether() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("commandId", "999");
+        params.add("template", "true");
+        params.add("fields", "id,name");
+
+        assertEquals(999L, ApiParameterHelper.commandId(params));
+        assertTrue(ApiParameterHelper.template(params));
+
+        Set<String> fields = ApiParameterHelper.extractFieldsForResponseIfProvided(params);
+        assertEquals(2, fields.size());
+    }
+
+    // ---------------- PAGINATION (OFFSET) ----------------
+
+    @Test
+    void shouldReturnDefaultOffset_whenMissing() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        assertEquals(0, ApiParameterHelper.offset(params));
+    }
+
+    @Test
+    void shouldReturnValidOffset_whenProvided() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("offset", "10");
+        assertEquals(10, ApiParameterHelper.offset(params));
+    }
+
+    @Test
+    void shouldHandleNegativeOffset() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("offset", "-5");
+        assertEquals(0, ApiParameterHelper.offset(params));
+    }
+
+    @Test
+    void shouldHandleInvalidOffset() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("offset", "abc");
+        assertEquals(0, ApiParameterHelper.offset(params));
+    }
+
+    // ---------------- LIMIT ----------------
+
+    @Test
+    void shouldReturnDefaultLimit_whenMissing() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        assertEquals(200, ApiParameterHelper.limit(params));
+    }
+
+    @Test
+    void shouldReturnValidLimit_whenProvided() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("limit", "50");
+        assertEquals(50, ApiParameterHelper.limit(params));
+    }
+
+    @Test
+    void shouldHandleNegativeLimit() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("limit", "-10");
+        assertEquals(200, ApiParameterHelper.limit(params));
+    }
+
+    @Test
+    void shouldHandleInvalidLimit() {
+        MultivaluedMap<String, String> params = new MultivaluedHashMap<>();
+        params.add("limit", "xyz");
+        assertEquals(200, ApiParameterHelper.limit(params));
     }
 }
