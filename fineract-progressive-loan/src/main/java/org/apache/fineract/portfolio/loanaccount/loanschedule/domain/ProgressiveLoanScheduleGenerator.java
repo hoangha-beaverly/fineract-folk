@@ -144,6 +144,10 @@ public class ProgressiveLoanScheduleGenerator implements LoanScheduleGenerator {
             scheduleParams.incrementPeriodNumber();
         }
 
+        if (chargesDueAtTimeOfDisbursement.compareTo(BigDecimal.ZERO) > 0) {
+            scheduleParams.addTotalRepaymentExpected(Money.of(currency, chargesDueAtTimeOfDisbursement, mc));
+        }
+
         if (loanApplicationTerms.isMultiDisburseLoan()) {
             processDisbursements(loanApplicationTerms, disbursementDataList, scheduleParams, interestScheduleModel, periods,
                     chargesDueAtTimeOfDisbursement, true, mc);
@@ -316,6 +320,8 @@ public class ProgressiveLoanScheduleGenerator implements LoanScheduleGenerator {
             final LoanScheduleModelDisbursementPeriod disbursementPeriod = LoanScheduleModelDisbursementPeriod
                     .disbursement(disbursementData.disbursementDate(), disbursedAmount, chargesDueAtTimeOfDisbursement);
             periods.add(disbursementPeriod);
+
+            scheduleParams.addTotalRepaymentExpected(Money.of(loanApplicationTerms.getCurrency(), chargesDueAtTimeOfDisbursement, mc));
 
             // validation check for amount not exceeds specified max
             // amount as per the configuration
