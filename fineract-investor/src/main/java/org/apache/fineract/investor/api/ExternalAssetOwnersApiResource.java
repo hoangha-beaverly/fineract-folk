@@ -54,11 +54,13 @@ import org.apache.fineract.infrastructure.core.service.PagedRequest;
 import org.apache.fineract.infrastructure.security.service.PlatformUserRightsContext;
 import org.apache.fineract.investor.api.search.ExternalAssetOwnersSearchApiDelegate;
 import org.apache.fineract.investor.config.InvestorModuleIsEnabledCondition;
-import org.apache.fineract.investor.data.ExternalOwnerJournalEntryData;
-import org.apache.fineract.investor.data.ExternalOwnerTransferJournalEntryData;
+import org.apache.fineract.investor.data.ExternalOwnerJournalEntryResponse;
+import org.apache.fineract.investor.data.ExternalOwnerTransferJournalEntryResponse;
 import org.apache.fineract.investor.data.ExternalTransferData;
 import org.apache.fineract.investor.data.ExternalTransferOwnerData;
+import org.apache.fineract.investor.data.ExternalTransferResponse;
 import org.apache.fineract.investor.data.request.ExternalAssetOwnerRequest;
+import org.apache.fineract.investor.service.ExternalAssetOwnerReadMapper;
 import org.apache.fineract.investor.service.ExternalAssetOwnersReadService;
 import org.apache.fineract.investor.service.search.domain.ExternalAssetOwnerSearchRequest;
 import org.apache.fineract.portfolio.loanaccount.service.LoanReadPlatformServiceCommon;
@@ -73,6 +75,7 @@ import org.springframework.stereotype.Component;
 @Conditional(InvestorModuleIsEnabledCondition.class)
 public class ExternalAssetOwnersApiResource {
 
+    private final ExternalAssetOwnerReadMapper externalAssetOwnerReadMapper;
     private final PlatformUserRightsContext platformUserRightsContext;
     private final ExternalAssetOwnersReadService externalAssetOwnersReadService;
     private final DefaultToApiJsonSerializer<String> postApiJsonSerializerService;
@@ -163,14 +166,15 @@ public class ExternalAssetOwnersApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(tags = {
             "External Asset Owners" }, summary = "Retrieve External Asset Owner Transfers", description = "Retrieve External Asset Owner Transfer items by transferExternalId, loanId or loanExternalId")
-    public Page<ExternalTransferData> getTransfers(
+    public Page<ExternalTransferResponse> getTransfers(
             @QueryParam("transferExternalId") @Parameter(description = "transferExternalId") final String transferExternalId,
             @QueryParam("loanId") @Parameter(description = "loanId") final Long loanId,
             @QueryParam("loanExternalId") @Parameter(description = "loanExternalId") final String loanExternalId,
             @QueryParam("offset") @Parameter(description = "offset") final Integer offset,
             @QueryParam("limit") @Parameter(description = "limit") final Integer limit) {
         platformUserRightsContext.isAuthenticated();
-        return externalAssetOwnersReadService.retrieveTransferData(loanId, loanExternalId, transferExternalId, offset, limit);
+        return externalAssetOwnersReadService.retrieveTransferData(loanId, loanExternalId, transferExternalId, offset, limit)
+                .map(externalAssetOwnerReadMapper::toTransferResponse);
     }
 
     @GET
@@ -178,12 +182,13 @@ public class ExternalAssetOwnersApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(tags = {
             "External Asset Owners" }, summary = "Retrieve Active Asset Owner Transfer", description = "Retrieve Active External Asset Owner Transfer by transferExternalId, loanId or loanExternalId")
-    public ExternalTransferData getActiveTransfer(
+    public ExternalTransferResponse getActiveTransfer(
             @QueryParam("transferExternalId") @Parameter(description = "transferExternalId") final String transferExternalId,
             @QueryParam("loanId") @Parameter(description = "loanId") final Long loanId,
             @QueryParam("loanExternalId") @Parameter(description = "loanExternalId") final String loanExternalId) {
         platformUserRightsContext.isAuthenticated();
-        return externalAssetOwnersReadService.retrieveActiveTransferData(loanId, loanExternalId, transferExternalId);
+        return externalAssetOwnerReadMapper
+                .toTransferResponse(externalAssetOwnersReadService.retrieveActiveTransferData(loanId, loanExternalId, transferExternalId));
     }
 
     @GET
@@ -191,12 +196,13 @@ public class ExternalAssetOwnersApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(tags = {
             "External Asset Owners" }, summary = "Retrieve Journal Entries of Transfer", description = "Retrieve Journal entries of transfer by transferId")
-    public ExternalOwnerTransferJournalEntryData getJournalEntriesOfTransfer(
+    public ExternalOwnerTransferJournalEntryResponse getJournalEntriesOfTransfer(
             @PathParam("transferId") @Parameter(description = "transferId") final Long transferId,
             @QueryParam("offset") @Parameter(description = "offset") final Integer offset,
             @QueryParam("limit") @Parameter(description = "limit") final Integer limit) {
         platformUserRightsContext.isAuthenticated();
-        return externalAssetOwnersReadService.retrieveJournalEntriesOfTransfer(transferId, offset, limit);
+        return externalAssetOwnerReadMapper
+                .toTransferJournalEntryResponse(externalAssetOwnersReadService.retrieveJournalEntriesOfTransfer(transferId, offset, limit));
     }
 
     @GET
@@ -204,12 +210,13 @@ public class ExternalAssetOwnersApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(tags = {
             "External Asset Owners" }, summary = "Retrieve Journal Entries of Owner", description = "Retrieve Journal entries of owner by owner externalId")
-    public ExternalOwnerJournalEntryData getJournalEntriesOfOwner(
+    public ExternalOwnerJournalEntryResponse getJournalEntriesOfOwner(
             @PathParam("ownerExternalId") @Parameter(description = "ownerExternalId") final String ownerExternalId,
             @QueryParam("offset") @Parameter(description = "offset") final Integer offset,
             @QueryParam("limit") @Parameter(description = "limit") final Integer limit) {
         platformUserRightsContext.isAuthenticated();
-        return externalAssetOwnersReadService.retrieveJournalEntriesOfOwner(ownerExternalId, offset, limit);
+        return externalAssetOwnerReadMapper
+                .toOwnerJournalEntryResponse(externalAssetOwnersReadService.retrieveJournalEntriesOfOwner(ownerExternalId, offset, limit));
     }
 
     @POST
