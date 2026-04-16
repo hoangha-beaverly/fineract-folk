@@ -72,7 +72,8 @@ public final class ErrorHandler {
 
         ROLLBACK("40"), // Transaction rollback
         DEADLOCK("60"), // Oracle: deadlock
-        HY00("HY", "Lock wait timeout exceeded"), // MySql deadlock HY00
+        HY00("HY", "Lock wait timeout exceeded"),
+        SNAPSHOT_CONFLICT("HY00", "Record has changed since last read");// MySql deadlock HY00
         ;
 
         private final String code;
