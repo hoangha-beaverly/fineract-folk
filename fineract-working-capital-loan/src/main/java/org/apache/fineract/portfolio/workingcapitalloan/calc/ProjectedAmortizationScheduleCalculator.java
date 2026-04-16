@@ -70,4 +70,20 @@ public interface ProjectedAmortizationScheduleCalculator {
      *            actual payment amount
      */
     void applyPayment(@NonNull ProjectedAmortizationScheduleModel model, @NonNull LocalDate paymentDate, @NonNull BigDecimal paymentAmount);
+
+    /**
+     * Creates a sub-model with a new period payment rate effective from the given date. The original model is preserved
+     * separately; the returned model covers only the remaining term with recalculated parameters.
+     *
+     * @param model
+     *            current model (not mutated)
+     * @param newPeriodPaymentRate
+     *            the new period payment rate
+     * @param rateChangeDate
+     *            effective date of the rate change
+     * @return new sub-model for the remaining term
+     */
+    @NonNull
+    ProjectedAmortizationScheduleModel applyRateChange(@NonNull ProjectedAmortizationScheduleModel model,
+            @NonNull BigDecimal newPeriodPaymentRate, @NonNull LocalDate rateChangeDate);
 }

@@ -23,8 +23,10 @@ import java.math.MathContext;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.Validate;
+import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
 import org.apache.fineract.organisation.monetary.domain.MonetaryCurrency;
 import org.apache.fineract.organisation.monetary.domain.MoneyHelper;
+import org.apache.fineract.portfolio.workingcapitalloan.calc.ProjectedAmortizationScheduleCalculator;
 import org.apache.fineract.portfolio.workingcapitalloan.calc.ProjectedAmortizationScheduleModel;
 import org.apache.fineract.portfolio.workingcapitalloan.calc.ProjectedPayment;
 import org.apache.fineract.portfolio.workingcapitalloan.data.ProjectedAmortizationScheduleGenerateRequest;
@@ -49,6 +51,8 @@ public class WorkingCapitalLoanAmortizationScheduleWriteServiceImpl implements W
 
     private final WorkingCapitalLoanRepository loanRepository;
     private final ProjectedAmortizationScheduleRepositoryWrapper scheduleRepositoryWrapper;
+    private final ProjectedAmortizationScheduleCalculator calculator;
+    private final ProjectedAmortizationScheduleModelParserService parserService;
 
     @Override
     public void generateAndSaveAmortizationSchedule(final Long loanId, final ProjectedAmortizationScheduleGenerateRequest request) {
@@ -175,6 +179,29 @@ public class WorkingCapitalLoanAmortizationScheduleWriteServiceImpl implements W
             }
         }
         return result;
+    }
+
+    @Override
+    public void regenerateAmortizationScheduleOnRateChange(final WorkingCapitalLoan loan, final BigDecimal newRate) {
+        Validate.notNull(loan, "loan must not be null");
+        Validate.notNull(newRate, "newRate must not be null");
+
+        final MathContext mc = MoneyHelper.getMathContext();
+        final MonetaryCurrency currency = resolveCurrency(loan);
+        final ProjectedAmortizationScheduleModel currentModel = scheduleRepositoryWrapper.readModel(loan.getId(), mc, currency)
+                .orElseThrow(() -> new IllegalStateException("Projected amortization schedule is not found for loan " + loan.getId()));
+
+        final String currentModelJson = parserService.toJson(currentModel);
+        final LocalDate businessDate = ThreadLocalContextUtil.getBusinessDate();
+        final ProjectedAmortizationScheduleModel subModel = calculator.applyRateChange(currentModel, newRate, businessDate);
+
+        scheduleRepositoryWrapper.writeModelWithPrevious(loan, subModel, currentModelJson);
+    }
+
+    @Override
+    public void restoreAmortizationScheduleOnUndoRateChange(final WorkingCapitalLoan loan) {
+        Validate.notNull(loan, "loan must not be null");
+        scheduleRepositoryWrapper.restorePreviousModel(loan);
     }
 
     private MonetaryCurrency resolveCurrency(final WorkingCapitalLoan loan) {

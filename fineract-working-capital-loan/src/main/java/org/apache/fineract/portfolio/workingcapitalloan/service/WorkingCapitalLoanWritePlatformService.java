@@ -36,4 +36,8 @@ public interface WorkingCapitalLoanWritePlatformService {
     CommandProcessingResult updateDiscount(Long loanId, JsonCommand command);
 
     CommandProcessingResult makeRepayment(Long loanId, JsonCommand command);
+
+    CommandProcessingResult updateRate(Long loanId, JsonCommand command);
+
+    CommandProcessingResult undoRateChange(Long loanId, JsonCommand command);
 }
